@@ -1,58 +1,67 @@
-// ─────────────────────────────────────────────────────────────
-// TODO: Wire this form to a mutation.
-//
-// Right now handleSubmit only logs to the console — the thread is never posted,
-// and the list never updates.
-//
-// Requirements (the auto-grader checks these):
-//   • import { useMutation, useQueryClient } from "@tanstack/react-query"
-//   • const queryClient = useQueryClient();
-//   • const mutation = useMutation({
-//       mutationFn: createThread,            // pass the reference, not createThread()
-//       onSuccess: () => {
-//         queryClient.invalidateQueries({ queryKey: ["threads"] });  // refetch the list
-//         setTitle(""); setBody("");                                 // reset the form
-//       },
-//     });
-//   • In handleSubmit, call: mutation.mutate({ title, body })
-//   • Disable the submit button while mutation.isPending is true (label it "Posting…").
-//   • Render an inline error message when mutation.isError is true
-//       (try submitting with an empty title — the server returns 400).
-//
-// Verify in DevTools → Network: a POST /api/threads (201) is followed immediately
-// by a GET /api/threads refetch, and the new thread appears at the top with no reload.
-// ─────────────────────────────────────────────────────────────
 import { useState } from "react";
+// Import TanStack Query hooks
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createThread } from "../services/threads.service";
 
 export default function CreateThreadForm() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
 
-  // TODO: const queryClient = useQueryClient();
-  // TODO: const mutation = useMutation({ mutationFn: createThread, onSuccess, onError });
+  // Get the query client instance
+  const queryClient = useQueryClient();
+
+  // Set up the mutation hook
+  const mutation = useMutation({
+    mutationFn: createThread, // Pass function reference
+    onSuccess: () => {
+      // Invalidate the cache so the list refetches automatically
+      queryClient.invalidateQueries({ queryKey: ["threads"] });
+      // Clear form inputs
+      setTitle("");
+      setBody("");
+    },
+  });
 
   function handleSubmit(e) {
     e.preventDefault();
-    // TODO: replace this with mutation.mutate({ title, body })
-    console.log("submit", { title, body });
+    if (!title.trim() || !body.trim()) return;
+
+    // Fire the mutation with form data
+    mutation.mutate({ title, body });
   }
 
   return (
-    <form className="form" onSubmit={handleSubmit}>
-      <input
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Title"
-      />
-      <textarea
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        placeholder="What's on your mind?"
-      />
-      {/* TODO: disable while mutation.isPending; show "Posting…" as the label */}
-      <button type="submit">Post thread</button>
-      {/* TODO: render <p className="err">{mutation.error.message}</p> when mutation.isError */}
+    <form onSubmit={handleSubmit} className="thread-form">
+      <h3>Create New Thread</h3>
+      
+      <div className="form-group">
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Thread Title"
+        />
+      </div>
+
+      <div className="form-group">
+        <textarea
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          placeholder="Thread Body"
+        />
+      </div>
+
+      {/* Disable button while pending to prevent double-submits */}
+      <button type="submit" disabled={mutation.isPending}>
+        {mutation.isPending ? "Posting..." : "Post thread"}
+      </button>
+
+      {/* Render inline error if request fails */}
+      {mutation.isError && (
+        <p className="error-message">
+          {mutation.error?.response?.data?.message || mutation.error.message}
+        </p>
+      )}
     </form>
   );
 }
